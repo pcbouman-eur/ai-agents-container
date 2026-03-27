@@ -1,0 +1,66 @@
+FROM ubuntu:25.10
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+# ---- Base system + essential tools ----
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates curl git sudo bash-completion \
+    unzip zip xz-utils \
+    ripgrep fd-find jq less vim nano \
+    build-essential pkg-config \
+    software-properties-common \
+    && rm -rf /var/lib/apt/lists/*
+
+# Make fd available as `fd`
+RUN ln -s $(which fdfind) /usr/local/bin/fd || true
+
+# ---- Install Node.js (LTS) ----
+RUN curl -fsSL https://deb.nodesource.com/setup_lts.x | bash - \
+    && apt-get install -y nodejs \
+    && npm install -g npm@latest
+
+# ---- Python tooling ----
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3 python3-pip pipx \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN pipx install uv
+
+# ---- Java tooling ----
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    openjdk-21-jdk-headless maven \
+    && rm -rf /var/lib/apt/lists/*
+
+# ---- Copilot CLI ----
+RUN npm install -g @github/copilot
+
+# ---- Playwright system dependencies ----
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libglib2.0-0 libnss3 libnspr4 libdbus-1-3 \
+    libatk1.0-0 libatk-bridge2.0-0 libcups2 \
+    libdrm2 libxkbcommon0 libxcomposite1 \
+    libxdamage1 libxfixes3 libxrandr2 \
+    libgbm1 libasound2t64 \
+    libpango-1.0-0 libcairo2 \
+    fonts-liberation fonts-noto-color-emoji \
+    && rm -rf /var/lib/apt/lists/*
+
+# ---- Preinstall Playwright browsers ----
+# ---- Playwright browsers ----
+ENV PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=true
+
+RUN npm install -g playwright \
+    && npx playwright install \
+    && rm -rf /root/.npm
+
+# ---- Default user (overridden by podman keep-id) ----
+RUN useradd -ms /bin/bash appuser
+USER appuser
+
+# ---- Environment tweaks ----
+ENV PIPX_BIN_DIR=/usr/local/bin
+ENV PIPX_HOME=/opt/pipx
+ENV PATH="/usr/local/bin:$PATH"
+
+WORKDIR /project
+CMD ["/bin/bash"]
