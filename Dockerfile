@@ -34,6 +34,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # ---- Copilot CLI ----
 RUN npm install -g @github/copilot
 
+# ---- Claude CLI ----
+RUN npm install -g @anthropic-ai/claude-code
+
+
 # ---- Playwright system dependencies ----
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libglib2.0-0 libnss3 libnspr4 libdbus-1-3 \
@@ -52,6 +56,9 @@ ENV PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=true
 RUN npm install -g playwright \
     && npx playwright install \
     && rm -rf /root/.npm
+
+# ---- Opencode CLI ----
+RUN npm install -g opencode-ai
 
 # ---- Default user (overridden by podman keep-id) ----
 RUN useradd -ms /bin/bash appuser

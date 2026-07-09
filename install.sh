@@ -15,7 +15,7 @@ IMAGE_NAME="ai-agents-container"
 #  Add a new assistant here – the Dockerfile must expose the binary
 #  inside the container for it to work.
 # ----------------------------------------------------------------------
-COMMANDS=(copilot bash)   # ← extend this list as needed
+COMMANDS=(copilot opencode claude bash)   # ← extend this list as needed
 
 # ----------------------------------------------------------------------
 #  Detect the container engine to use
@@ -43,18 +43,18 @@ build_image() {
 #  Write a single wrapper
 # ----------------------------------------------------------------------
 write_wrapper() {
-  local cmd=$1                 # e.g. copilot
+  local cmd="$1"
   local wrapper_path="$INSTALL_DIR/${cmd}-container"
 
   cat > "$wrapper_path" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Directory where the user keeps data – created during install
 COPILOT_HOME="$COPILOT_HOME"
 IMAGE_NAME="$IMAGE_NAME"
+CMD_NAME="$cmd"
 
-# Detect which engine to use
+# Detect engine
 if command -v podman >/dev/null 2>&1; then
   ENGINE=podman
 elif command -v docker >/dev/null 2>&1; then
@@ -64,27 +64,25 @@ else
   exit 1
 fi
 
-# Common run‑time options
-OPTS="-it --rm --name copilot-cli"
+# Build options
+OPTS="-it --rm"
 OPTS="\$OPTS -v .:/project"
 OPTS="\$OPTS -v \$COPILOT_HOME:/home/appuser"
 OPTS="\$OPTS --cap-drop=ALL --cap-add=CHOWN --tmpfs /tmp --read-only"
 
-# Engine‑specific tweaks
 if [[ "\$ENGINE" == "podman" ]]; then
   CONTAINER_UID=\$(podman run --rm \$IMAGE_NAME id -u)
   CONTAINER_GID=\$(podman run --rm \$IMAGE_NAME id -g)
   OPTS="\$OPTS --userns=keep-id:uid=\$CONTAINER_UID,gid=\$CONTAINER_GID"
 else
   OPTS="\$OPTS --user \"\$(id -u):\$(id -g)\""
-  # If the host runs SELinux in Enforcing mode, tell Docker not to add its own label
   if command -v getenforce 2>/dev/null | grep -qi 'enforcing'; then
     OPTS="\$OPTS --security-opt label=disable"
   fi
 fi
 
-# Run the image – prepend the command name as the first argument
-"\$ENGINE" run \$OPTS "\$IMAGE_NAME" "$cmd" "\$@"
+# Run
+"\$ENGINE" run \$OPTS "\$IMAGE_NAME" "\$CMD_NAME" "\$@"
 EOF
 
   chmod +x "$wrapper_path"
