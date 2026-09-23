@@ -24,7 +24,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     python3 python3-pip pipx \
     && rm -rf /var/lib/apt/lists/*
 
-RUN pipx install uv
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /usr/local/bin/
 
 # ---- Java tooling ----
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -37,7 +37,6 @@ RUN npm install -g @github/copilot
 # ---- Claude CLI ----
 RUN npm install -g @anthropic-ai/claude-code
 
-
 # ---- Playwright system dependencies ----
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libglib2.0-0 libnss3 libnspr4 libdbus-1-3 \
@@ -49,12 +48,20 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     fonts-liberation fonts-noto-color-emoji \
     && rm -rf /var/lib/apt/lists/*
 
+# ---- Install LaTeX and ffmpeg for manim ----
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    texlive-latex-recommended texlive-latex-extra ffmpeg dvisvgm libcairo2-dev libpango1.0-dev \
+    && rm -rf /var/lib/apt/lists/*
+
 # ---- Preinstall Playwright browsers ----
 # ---- Playwright browsers ----
 ENV PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=true
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
+
 
 RUN npm install -g playwright \
     && npx playwright install \
+    && chmod -R a+rX /opt/ms-playwright \
     && rm -rf /root/.npm
 
 # ---- Opencode CLI ----
@@ -65,9 +72,9 @@ RUN useradd -ms /bin/bash appuser
 USER appuser
 
 # ---- Environment tweaks ----
-ENV PIPX_BIN_DIR=/usr/local/bin
-ENV PIPX_HOME=/opt/pipx
-ENV PATH="/usr/local/bin:$PATH"
+#ENV PIPX_BIN_DIR=/usr/local/bin
+#ENV PIPX_HOME=/opt/pipx
+#ENV PATH="/usr/local/bin:$PATH"
 
 WORKDIR /project
 CMD ["/bin/bash"]
